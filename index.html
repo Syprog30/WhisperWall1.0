@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhisperWall</title>
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --bg: #0f172a;           
+            --card-bg: #1e293b;      
+            --text-main: #e2e8f0;    
+            --text-dim: #94a3b8;     
+            --accent: #8b5cf6;       
+            --accent-hover: #7c3aed;
+            --my-color: #10b981;     
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            -webkit-user-select: none; 
+            user-select: none;
+        }
+
+        header { text-align: center; margin-bottom: 30px; }
+        h1 { margin: 0; font-weight: 300; letter-spacing: 2px; }
+        .subtitle { color: var(--text-dim); font-size: 0.9rem; margin-top: 5px; }
+
+        /* INPUT AREA */
+        .input-wrapper {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 30px;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        textarea {
+            width: 100%;
+            height: 80px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            resize: none;
+            box-sizing: border-box;
+            font-family: inherit;
+            margin-bottom: 10px;
+            outline: none;
+        }
+        textarea:focus { border-color: var(--accent); }
+
+        .action-row { display: flex; gap: 10px; }
+        button { border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-post { background-color: var(--accent); color: white; flex-grow: 1; }
+        .btn-post:hover { background-color: var(--accent-hover); }
+        .btn-sticker { background-color: #334155; color: #fff; width: 50px; font-size: 1.2rem; }
+        .btn-sticker:hover { background-color: #475569; }
+
+        /* STICKER DRAWER */
+        #stickerDrawer {
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .sticker-option { width: 100%; cursor: pointer; border-radius: 4px; padding: 5px; box-sizing: border-box;}
+        .sticker-option:hover { background: #1e293b; }
+        .sticker-option.selected { border: 2px solid var(--accent); background: #1e293b; }
+
+        #previewContainer { display: none; margin-bottom: 10px; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--text-dim); }
+        #previewImg { width: 40px; height: 40px; object-fit: contain; }
+
+        /* FEED */
+        #feed { width: 100%; max-width: 500px; flex-grow: 1; padding-bottom: 40px; }
+
+        .card {
+            background: var(--card-bg);
+            padding: 20px 20px 30px 20px;
+            margin-bottom: 15px;
+            border-radius: 12px;
+            border-left: 4px solid var(--accent);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        
+        .card.mine { border-left: 4px solid var(--my-color); }
+        .card:active { transform: scale(0.98); background: #253146; }
+
+        .meta { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; }
+        .you-tag { color: var(--my-color); font-weight: bold; margin-left: 5px; }
+        .posted-sticker { display: block; max-width: 100px; margin-top: 12px; border-radius: 6px; }
+
+        /* POPUP REACTIONS */
+        .reaction-popup {
+            position: absolute;
+            top: -50px; left: 50%;
+            transform: translateX(-50%) scale(0);
+            background: #fff; padding: 8px 15px; border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            display: flex; gap: 15px; z-index: 100;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+        .reaction-popup.visible { transform: translateX(-50%) scale(1); pointer-events: auto; }
+        
+        .reaction-popup::after {
+            content: ""; position: absolute; bottom: -5px; left: 50%; margin-left: -5px;
+            border-width: 5px; border-style: solid; border-color: #fff transparent transparent transparent;
+        }
+
+        .emoji-btn { font-size: 1.8rem; cursor: pointer; transition: transform 0.2s; user-select: none; border-radius: 50%; padding: 2px; }
+        .emoji-btn:hover { transform: scale(1.3); }
+        .emoji-btn.active-choice { background-color: #bfdbfe; box-shadow: 0 0 10px #bfdbfe; }
+
+        .reaction-display {
+            position: absolute; bottom: -10px; right: 15px;
+            background: #334155; color: #fff; border-radius: 20px; padding: 4px 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3); font-size: 0.8rem; display: flex; gap: 5px;
+            border: 2px solid var(--bg);
+        }
+        .reaction-display:empty { display: none; }
+        
+        footer { margin-top: 50px; text-align: center; padding-bottom: 20px; }
+        .copyright { color: var(--text-dim); font-size: 0.9rem; font-weight: 500; }
+        .admin-link { display: block; margin-top: 8px; font-size: 0.75rem; color: #334155; cursor: pointer; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>WHISPER WALL</h1>
+        <p class="subtitle">Confess anonymously.</p>
+        <p style="font-size: 0.75rem; color: #64748b; margin-top: 5px;">Hold to react</p>
+    </header>
+
+    <div class="input-wrapper">
+        <textarea id="confessionText" placeholder="What is your secret?"></textarea>
+        
+        <div id="previewContainer">
+            <span>Sticker:</span>
+            <img id="previewImg" src="">
+            <span style="cursor:pointer; text-decoration:underline;" onclick="clearSticker()">Remove</span>
+        </div>
+
+        <div class="action-row">
+            <button class="btn-sticker" onclick="toggleDrawer()">☺</button>
+            <button class="btn-post" id="postBtn">Post Secret</button>
+        </div>
+
+        <div id="stickerDrawer"></div>
+    </div>
+
+    <div id="feed">
+        <p style="text-align:center; color: #555;">Loading whispers...</p>
+    </div>
+
+    <footer>
+        <div class="copyright">&copy; <span id="year"></span> Synz</div>
+        <span class="admin-link" onclick="adminClear()">Admin Panel</span>
+    </footer>
+
+    <script type="module">
+        // 1. IMPORT FIREBASE (Using the CDN Links - NO INSTALL NEEDED)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, getDocs, deleteDoc, doc, updateDoc, arrayUnion, arrayRemove, limit } 
+        from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        // 2. YOUR REAL CONFIG (I filled this in for you from your screenshot)
+        const firebaseConfig = {
+            apiKey: "AIzaSyD_pmqvu0EC_NTm8iUBWsrvf8l6o3baS8A",
+            authDomain: "whisperwall-6277d.firebaseapp.com",
+            projectId: "whisperwall-6277d",
+            storageBucket: "whisperwall-6277d.firebasestorage.app",
+            messagingSenderId: "113276525138",
+            appId: "1:113276525138:web:3f5922372049c5c7111d8b"
+        };
+
+        const ADMIN_PIN = "1234"; 
+
+        // 3. INITIALIZE APP
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- USER ID LOGIC ---
+        document.getElementById('year').textContent = new Date().getFullYear();
+        let mySecretId = localStorage.getItem("secretUserId");
+        if (!mySecretId) {
+            mySecretId = "user_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+            localStorage.setItem("secretUserId", mySecretId);
+        }
+
+        // --- STICKER LOGIC ---
+        const stickers = ["https://cdn-icons-png.flaticon.com/128/742/742751.png", "https://cdn-icons-png.flaticon.com/128/742/742752.png", "https://cdn-icons-png.flaticon.com/128/742/742921.png", "https://cdn-icons-png.flaticon.com/128/742/742760.png", "https://cdn-icons-png.flaticon.com/128/742/742823.png", "https://cdn-icons-png.flaticon.com/128/742/742953.png", "https://cdn-icons-png.flaticon.com/128/2274/2274543.png", "https://cdn-icons-png.flaticon.com/128/1998/1998610.png"];
+        let selectedStickerUrl = null;
+
+        const drawer = document.getElementById('stickerDrawer');
+        stickers.forEach(url => {
+            const img = document.createElement('img');
+            img.src = url;
+            img.className = 'sticker-option';
+            img.onclick = () => selectSticker(url, img);
+            drawer.appendChild(img);
+        });
+
+        // Make functions global so HTML onclick works
+        window.toggleDrawer = () => {
+            const d = document.getElementById('stickerDrawer');
+            d.style.display = d.style.display === 'grid' ? 'none' : 'grid';
+        };
+
+        window.selectSticker = (url, el) => {
+            selectedStickerUrl = url;
+            document.querySelectorAll('.sticker-option').forEach(e => e.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('previewContainer').style.display = 'flex';
+            document.getElementById('previewImg').src = url;
+            document.getElementById('stickerDrawer').style.display = 'none';
+        };
+
+        window.clearSticker = () => {
+            selectedStickerUrl = null;
+            document.getElementById('previewContainer').style.display = 'none';
+        };
+
+        // --- REACTION LOGIC ---
+        window.handleReaction = async (docId, selectedType, isAlreadySelected) => {
+            const docRef = doc(db, "confessions", docId);
+            document.getElementById(`popup-${docId}`).classList.remove('visible');
+
+            if (isAlreadySelected) {
+                await updateDoc(docRef, { [`reactions.${selectedType}`]: arrayRemove(mySecretId) });
+                return;
+            }
+
+            const updates = {};
+            updates[`reactions.love`] = arrayRemove(mySecretId);
+            updates[`reactions.laugh`] = arrayRemove(mySecretId);
+            updates[`reactions.sad`] = arrayRemove(mySecretId);
+            updates[`reactions.shock`] = arrayRemove(mySecretId);
+            updates[`reactions.${selectedType}`] = arrayUnion(mySecretId);
+
+            await updateDoc(docRef, updates);
+        };
+
+        // --- LONG PRESS HANDLER ---
+        let pressTimer;
+        window.startPress = (id) => { pressTimer = setTimeout(() => { showReactionMenu(id); }, 600); };
+        window.cancelPress = () => { clearTimeout(pressTimer); };
+        window.showReactionMenu = (id) => {
+            document.querySelectorAll('.reaction-popup').forEach(el => el.classList.remove('visible'));
+            const popup = document.getElementById(`popup-${id}`);
+            if(popup) popup.classList.add('visible');
+            if (navigator.vibrate) navigator.vibrate(50);
+        };
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.card')) {
+                document.querySelectorAll('.reaction-popup').forEach(el => el.classList.remove('visible'));
+            }
+        });
+
+        // --- POSTING ---
+        document.getElementById('postBtn').addEventListener('click', async () => {
+            const text = document.getElementById('confessionText').value.trim();
+            if(!text && !selectedStickerUrl) return alert("Type a secret first!");
+
+            document.getElementById('confessionText').value = "";
+            window.clearSticker();
+
+            await addDoc(collection(db, "confessions"), {
+                content: text,
+                author: "Anonymous",
+                creatorId: mySecretId,
+                sticker: selectedStickerUrl,
+                timestamp: serverTimestamp(),
+                reactions: { love: [], laugh: [], sad: [], shock: [] }
+            });
+        });
+
+        // --- FEED ---
+        const q = query(collection(db, "confessions"), orderBy("timestamp", "desc"), limit(50));
+        onSnapshot(q, (snapshot) => {
+            const feed = document.getElementById('feed');
+            feed.innerHTML = "";
+            
+            snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                const docId = docSnap.id;
+                
+                // Parse Reactions
+                const loveList = data.reactions?.love || [];
+                const laughList = data.reactions?.laugh || [];
+                const sadList = data.reactions?.sad || [];
+                const shockList = data.reactions?.shock || [];
+
+                const isLove = loveList.includes(mySecretId);
+                const isLaugh = laughList.includes(mySecretId);
+                const isSad = sadList.includes(mySecretId);
+                const isShock = shockList.includes(mySecretId);
+
+                // --- TIME FIX (Time Only) ---
+                let displayTime = "Just now";
+                if(data.timestamp) {
+                    const date = new Date(data.timestamp.seconds * 1000);
+                    displayTime = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                }
+
+                let stickerHtml = data.sticker ? `<img src="${data.sticker}" class="posted-sticker">` : "";
+
+                let iconsHtml = "";
+                if(loveList.length > 0) iconsHtml += `<span class="${isLove ? 'my-reaction' : ''}">❤️${loveList.length}</span>`;
+                if(laughList.length > 0) iconsHtml += `<span class="${isLaugh ? 'my-reaction' : ''}">😂${laughList.length}</span>`;
+                if(sadList.length > 0) iconsHtml += `<span class="${isSad ? 'my-reaction' : ''}">😢${sadList.length}</span>`;
+                if(shockList.length > 0) iconsHtml += `<span class="${isShock ? 'my-reaction' : ''}">😮${shockList.length}</span>`;
+
+                const isMine = data.creatorId === mySecretId;
+                const mineClass = isMine ? 'mine' : '';
+                const youLabel = isMine ? '<span class="you-tag">(You)</span>' : '';
+
+                const card = document.createElement('div');
+                card.className = `card ${mineClass}`;
+                
+                // Long Press Events
+                card.onmousedown = () => startPress(docId);
+                card.ontouchstart = () => startPress(docId);
+                card.onmouseup = cancelPress;
+                card.onmouseleave = cancelPress;
+                card.ontouchend = cancelPress;
+                card.oncontextmenu = (e) => { e.preventDefault(); showReactionMenu(docId); };
+
+                card.innerHTML = `
+                    <div class="reaction-popup" id="popup-${docId}">
+                        <div class="emoji-btn ${isLove ? 'active-choice' : ''}" onclick='handleReaction("${docId}", "love", ${isLove})'>❤️</div>
+                        <div class="emoji-btn ${isLaugh ? 'active-choice' : ''}" onclick='handleReaction("${docId}", "laugh", ${isLaugh})'>😂</div>
+                        <div class="emoji-btn ${isSad ? 'active-choice' : ''}" onclick='handleReaction("${docId}", "sad", ${isSad})'>😢</div>
+                        <div class="emoji-btn ${isShock ? 'active-choice' : ''}" onclick='handleReaction("${docId}", "shock", ${isShock})'>😮</div>
+                    </div>
+
+                    <div class="meta">Anonymous ${youLabel} • ${displayTime}</div>
+                    <div class="content" style="white-space: pre-wrap;">${data.content ? data.content.replace(/</g, "&lt;") : ""}</div>
+                    ${stickerHtml}
+                    
+                    <div class="reaction-display">${iconsHtml}</div>
+                `;
+                feed.appendChild(card);
+            });
+        });
+
+        window.adminClear = async () => {
+            if(prompt("PIN?") === ADMIN_PIN) {
+                const q = query(collection(db, "confessions"));
+                const snap = await getDocs(q);
+                snap.forEach(d => deleteDoc(d.ref));
+                alert("Cleaned!");
+            }
+        };
+    </script>
+</body>
+</html>
